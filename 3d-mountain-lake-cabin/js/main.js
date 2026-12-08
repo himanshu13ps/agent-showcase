@@ -6,6 +6,9 @@ import { buildWater, FOG } from './water.js';
 import { buildForest } from './trees.js';
 import { buildCabin } from './cabin.js';
 import { buildWaterfall } from './waterfall.js';
+import { createFlight, FLIGHT_SECONDS } from './flight.js';
+import { createAudio } from './audio.js';
+import { startRecording } from './recorder.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
@@ -47,19 +50,52 @@ function placeSun() {                       // shadow frustum follows what the c
 }
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h') { const h = document.getElementById('hint'); h.style.opacity = h.style.opacity === '0' ? 1 : 0; } });
+const $ = (id) => document.getElementById(id);
+const flight = createFlight(camera, heightAt, forest.canopyAt), audio = createAudio();
+let recording = null;
+
+function beginFlight() {
+  audio.ensure(); controls.enabled = false; flight.start();
+  $('bar').style.opacity = 1;
+}
+function endFlight() {                           // hand the camera back to the orbit controls
+  controls.enabled = true; $('bar').style.opacity = 0;
+  const f = new THREE.Vector3(); camera.getWorldDirection(f);
+  controls.target.copy(camera.position).addScaledVector(f, 45);
+  if (recording) { recording.stop(); recording = null; $('rec').style.opacity = 0; }
+}
+flight.state.onEnd = endFlight;
+function toggleRecord() {
+  if (recording) { flight.stop(); return; }
+  audio.ensure(); beginFlight();
+  recording = startRecording(canvas, audio.stream); $('rec').style.opacity = 1;
+}
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'h') { const h = $('hint'); h.style.opacity = h.style.opacity === '0' ? 1 : 0; }
+  else if (k === 't') { flight.state.active ? flight.stop() : beginFlight(); }
+  else if (k === 'r') toggleRecord();
+  else if (k === 'm') audio.toggleMute();
+  audio.ensure();
+});
+canvas.addEventListener('pointerdown', () => { audio.ensure(); if (flight.state.active && !recording) flight.stop(); });
+canvas.addEventListener('wheel', () => { if (flight.state.active && !recording) flight.stop(); }, { passive: true });
 
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  controls.update();
+  const u = flight.update(dt);
+  if (flight.state.active) $('bar').firstElementChild.style.width = (u * 100).toFixed(1) + '%';
+  if (!flight.state.active) controls.update();
   const floor = Math.max(heightAt(camera.position.x, camera.position.z), 0) + 2;   // never sink into the ground
-  if (camera.position.y < floor) camera.position.y = floor;
+  if (!flight.state.active && camera.position.y < floor) camera.position.y = floor;
+  if (flight.state.active) controls.target.copy(flight.lookPoint);
   placeSun();
+  audio.update(camera.position, fall.base, Math.hypot(camera.position.x, camera.position.z));
   water.update(t); forest.update(t); cabin.update(t, dt); fall.update(t, dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 frame();
 const load = document.getElementById('load'); load.style.opacity = 0; setTimeout(() => load.remove(), 900);
-window.__app = { THREE, scene, camera, controls, renderer, heightAt, CABIN, fall };
+window.__app = { forest, flight, audio, startRecording, FLIGHT_SECONDS, THREE, scene, camera, controls, renderer, heightAt, CABIN, fall };

@@ -65,6 +65,13 @@ export function buildForest(streamPts) {
     rockMesh.setMatrixAt(i, m);
   });
   rockMesh.castShadow = rockMesh.receiveShadow = true;
+  // coarse canopy-height lookup (8 m cells) so the drone can fly over treetops
+  const cells = new Map(), CELL = 8;
+  for (const it of items) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const k = (Math.floor(it.x / CELL) + i) + ',' + (Math.floor(it.z / CELL) + j), top = it.y + 18 * it.s;
+    if ((cells.get(k) || -Infinity) < top) cells.set(k, top);
+  }
+  const canopyAt = (x, z) => cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) ?? -Infinity;
   const group = new THREE.Group(); group.add(pines, rockMesh);
-  return { group, count: items.length, update: (t) => { timeU.value = t; } };
+  return { group, items, canopyAt, count: items.length, update: (t) => { timeU.value = t; } };
 }
