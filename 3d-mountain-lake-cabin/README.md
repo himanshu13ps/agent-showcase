@@ -7,15 +7,20 @@ all generated in code. There are no model, texture or audio files. See [SPEC.md]
 
 ## Run it
 
-ES modules need a web server (opening `index.html` as a file will not work):
+Just double-click `index.html` (or drag it into Chrome). It is a single bundled file, so it works from disk.
+three.js 0.180.0 is loaded from jsDelivr through an import map, so you need to be online.
+
+## Develop
+
+The readable source is in `js/` and `index.src.html`. `index.html` is generated from them:
 
 ```bash
-cd 3d-mountain-lake-cabin
-python3 -m http.server 8000     # or: npx serve
-# open http://localhost:8000
+npm install
+npm run build      # esbuild: js/*.js -> inlined into index.html (three.js stays on the CDN)
 ```
 
-three.js 0.180.0 is loaded from jsDelivr through an import map, so you need to be online.
+Commit the rebuilt `index.html` with your changes. To work on `js/` directly, serve the folder
+(`python3 -m http.server`) and open `index.src.html`.
 
 ## Controls
 
